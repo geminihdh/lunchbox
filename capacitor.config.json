@@ -1,0 +1,7 @@
+{
+  "appId": "com.family.lunchbox",
+  "appName": "도시락 관리",
+  "webDir": "docs",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

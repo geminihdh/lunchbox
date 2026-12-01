@@ -96,8 +96,19 @@ dialog::backdrop{background:rgba(20,25,20,.5)}
 @media (prefers-color-scheme:dark){.badge.h{background:#4a2020;color:#ffa8a8}}
 .sec{margin:12px 0}.sec>h3{font-size:1.05rem;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between}
 .menuBox{background:var(--bg);border-radius:14px;padding:12px}
-.menuBox .line{display:flex;flex-wrap:wrap;gap:6px}.menuBox .line+.line{margin-top:8px}
-.menuBox .chip{background:var(--surface);border-radius:99px;padding:4px 11px;font-size:.92rem;box-shadow:0 1px 0 var(--line)}
+.mcard{background:var(--bg);border-radius:16px;padding:4px 14px}
+.mtitle{font-size:.8rem;font-weight:700;color:var(--muted);padding:8px 0 0}
+.mrow{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start;padding:11px 0;border-top:1px solid var(--line)}
+.mrow:first-child{border-top:0}
+.mtag{background:var(--tc);color:#fff;font-size:.74rem;font-weight:700;text-align:center;border-radius:99px;padding:3px 0;margin-top:2px}
+.mdish{display:flex;flex-direction:column;gap:5px;min-width:0}
+.mdish span{font-size:.98rem;line-height:1.35;word-break:keep-all}
+.mdish.two{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.mrow.main .mdish span{font-size:1.1rem;font-weight:700;color:var(--tc,inherit)}
+.mrow.main .mtag{background:var(--tc)}
+.mrow.main .mdish span{color:#d9480f}
+@media (prefers-color-scheme:dark){.mrow.main .mdish span{color:#ffa94d}}
+.dtop .nav{background:var(--bg);box-shadow:none}
 .menuBox textarea{width:100%;min-height:96px;border:1.5px solid var(--line);border-radius:10px;padding:9px;background:var(--surface)}
 .people{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .pp{display:flex;align-items:center;gap:9px;border-radius:14px;padding:12px 12px;font-weight:700;color:#fff;background:var(--c);text-align:left;transition:transform .12s}
@@ -217,6 +228,7 @@ dialog::backdrop{background:rgba(20,25,20,.5)}
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="config.js"></script>
+<script src="menu.js"></script>
 <script>
 (function(){
 'use strict';
@@ -395,14 +407,14 @@ function renderDay(force){
   body.replaceChildren(
     h('div',{class:'grab'}),
     h('div',{class:'dtop'},h('button',{class:'nav',type:'button','aria-label':'전날',disabled:idx<=0,onclick:()=>{ S.dayDate=d.days[idx-1].date; dayEdit=false; renderDay(true); }},'◀'),h('h2',null,dateLabel(day.date)),h('button',{class:'nav',type:'button','aria-label':'다음날',disabled:idx>=d.days.length-1,onclick:()=>{ S.dayDate=d.days[idx+1].date; dayEdit=false; renderDay(true); }},'▶')),
-    h('div',{style:'text-align:center;min-height:24px'},badges));
+    ...(badges.length?[h('div',{style:'text-align:center;margin-bottom:4px'},badges)]:[]));
   // 오늘의 메뉴
   const menuSec=h('div',{class:'sec'},h('h3',null,h('span',null,'🍱 '+(day.date===S.today?'오늘의 메뉴':'메뉴')),dayEdit?null:h('button',{class:'btn sm',type:'button',onclick:()=>{ dayEdit=true; renderDay(true); }},day.menu?'✎ 고치기':'＋ 직접 입력')));
   if(dayEdit){
     const ta=h('textarea',{id:'menuTa',maxlength:'600',placeholder:'예: 잡곡밥, 된장국, 제육볶음, 김치'}); ta.value=day.menu;
     menuSec.append(h('div',{class:'menuBox'},ta,h('div',{class:'dlg-acts'},h('span',{class:'sp'}),h('button',{class:'btn sm',type:'button',onclick:()=>{ dayEdit=false; renderDay(true); }},'취소'),h('button',{class:'btn sm primary',type:'button',onclick:async ev=>{ ev.target.disabled=true; try{ applyData(await call('saveMenu',{date:day.date,menu:ta.value,ym:S.ym})); dayEdit=false; renderDay(true); toast('메뉴를 저장했어요'); }catch(e){ ev.target.disabled=false; if(isAuth(e)) return showGate(friendly(e)); toast(friendly(e)); } }},'저장'))));
   } else if(day.menu){
-    menuSec.append(h('div',{class:'menuBox'},day.menu.split('\n').map(line=>h('div',{class:'line'},line.split(/\s*[,·、]\s*/).filter(Boolean).map(x=>h('span',{class:'chip'},x))))));
+    menuSec.append(window.MenuView?window.MenuView.render(day.menu,h):h('div',{class:'menuBox'},day.menu));
   } else menuSec.append(h('div',{class:'menuBox muted'},'아직 메뉴가 없어요. ☰ 옵션 → 메뉴판 올리기로 한 달치를 넣거나, 직접 입력할 수 있어요.'));
   body.append(menuSec);
   // 먹는 사람
@@ -427,8 +439,8 @@ function renderDay(force){
     } else if(day.override==='off'){
       sec.append(h('button',{class:'btn sm',type:'button',onclick:()=>setDay(day.date,'')},'↩ 도시락 있는 날로 되돌리기'));
     } else {
-      const reason=h('input',{type:'text',id:'offReason',maxlength:'30',placeholder:'이유 (예: 업체 휴무, 회사 행사)',style:'flex:1;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px'});
-      sec.append(h('div',{style:'display:flex;gap:6px'},reason,h('button',{class:'btn sm',type:'button',onclick:()=>setDay(day.date,'off',reason.value)},'이 날은 도시락 없음')));
+      const reason=h('input',{type:'text',id:'offReason',maxlength:'30',placeholder:'이유 (예: 업체 휴무, 회사 행사)',style:'flex:1 1 150px;min-width:0;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px'});
+      sec.append(h('div',{style:'display:flex;gap:6px;flex-wrap:wrap'},reason,h('button',{class:'btn sm',type:'button',style:'flex:none',onclick:()=>setDay(day.date,'off',reason.value)},'이 날은 도시락 없음')));
     }
     body.append(sec);
   }
